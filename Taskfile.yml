@@ -1,10 +1,13 @@
 version: '3'
 
+includes:
+  be:
+    taskfile: ./tasks/Taskfile.backend.yml
+  fe:
+    taskfile: ./tasks/Taskfile.frontend.yml
+
 vars:
-  FRONTEND_DIR: frontend
-  BACKEND_PORT: 8080
-  FRONTEND_PORT: 5173
-  DOCKER_COMPOSE_FILE: compose.yaml
+  COMPOSE_FILE: compose.yaml
 
 tasks:
   default:
@@ -12,171 +15,50 @@ tasks:
     cmds:
       - task --list
 
-  # Development tasks
   dev:
-    desc: Start both backend and frontend in development mode
-    deps: [dev:backend, dev:frontend]
+    desc: Start both backend and frontend
+    deps: [be:dev, fe:dev]
 
-  dev:backend:
-    desc: Start the Go backend server with live reload (air)
-    cmds:
-      - air
-    dir: '{{.ROOT_DIR}}'
-
-  dev:frontend:
-    desc: Start the Vue frontend development server
-    cmds:
-      - npm run dev
-    dir: '{{.FRONTEND_DIR}}'
-
-  # Install dependencies
-  install:
-    desc: Install all dependencies (backend and frontend)
-    deps: [install:backend, install:frontend]
-
-  install:backend:
-    desc: Download Go module dependencies
-    cmds:
-      - go mod download
-      - go mod tidy
-
-  install:frontend:
-    desc: Install npm dependencies
-    cmds:
-      - npm install
-    dir: '{{.FRONTEND_DIR}}'
-
-  # Build tasks
   build:
     desc: Build both backend and frontend
-    deps: [build:backend, build:frontend]
+    deps: [be:build, fe:build]
 
-  build:backend:
-    desc: Build the Go backend binary
-    cmds:
-      - go build -o bin/server ./cmd/server
-    dir: '{{.ROOT_DIR}}'
-    generates:
-      - bin/server
-
-  build:frontend:
-    desc: Build the Vue frontend for production
-    cmds:
-      - npm run build
-    dir: '{{.FRONTEND_DIR}}'
-
-  # Docker tasks
-  docker:up:
-    desc: Start all services with Docker Compose
-    cmds:
-      - docker compose -f {{.DOCKER_COMPOSE_FILE}} up
-
-  docker:build:
-    desc: Build Docker images
-    cmds:
-      - docker compose -f {{.DOCKER_COMPOSE_FILE}} build
-
-  docker:down:
-    desc: Stop all Docker Compose services
-    cmds:
-      - docker compose -f {{.DOCKER_COMPOSE_FILE}} down
-
-  docker:logs:
-    desc: Show Docker Compose logs
-    cmds:
-      - docker compose -f {{.DOCKER_COMPOSE_FILE}} logs -f
-
-  docker:clean:
-    desc: Stop and remove containers, networks, and volumes
-    cmds:
-      - docker compose -f {{.DOCKER_COMPOSE_FILE}} down -v --remove-orphans
-
-  # Code quality tasks
-  fmt:
-    desc: Format Go code
-    cmds:
-      - go fmt ./...
-    dir: '{{.ROOT_DIR}}'
-
-  vet:
-    desc: Run go vet on all packages
-    cmds:
-      - go vet ./...
-    dir: '{{.ROOT_DIR}}'
-
-  lint:
-    desc: Run all linting checks
-    deps: [vet, lint:frontend]
-    cmds:
-      - golangci-lint run ./...
-    dir: '{{.ROOT_DIR}}'
-
-  lint:frontend:
-    desc: Type-check Vue frontend
-    cmds:
-      - npm run type-check
-      - npm run lint
-    dir: '{{.FRONTEND_DIR}}'
-
-  # Testing tasks
   test:
     desc: Run all tests
     cmds:
-      - go test -v ./...
-    dir: '{{.ROOT_DIR}}'
+      - task: be:test
 
-  test:coverage:
-    desc: Run tests with coverage
-    cmds:
-      - go test -v -coverprofile=coverage.out ./...
-      - go tool cover -html=coverage.out -o coverage.html
-    dir: '{{.ROOT_DIR}}'
-    generates:
-      - coverage.out
-      - coverage.html
+  lint:
+    desc: Run all linters
+    deps: [be:lint, fe:lint]
 
-  # Cleanup tasks
+  install:
+    desc: Install all dependencies
+    deps: [be:install, fe:install]
+
   clean:
-    desc: Clean build artifacts and dependencies
-    deps: [clean:backend, clean:frontend]
+    desc: Clean all build artifacts
+    deps: [be:clean, fe:clean]
 
-  clean:backend:
-    desc: Remove Go build artifacts
-    cmds:
-      - rm -rf bin/
-      - rm -f coverage.out coverage.html
-      - go clean -cache -modcache -testcache
-
-  clean:frontend:
-    desc: Remove frontend build artifacts and node_modules
-    cmds:
-      - rm -rf {{.FRONTEND_DIR}}/dist
-      - rm -rf {{.FRONTEND_DIR}}/node_modules
-    dir: '{{.ROOT_DIR}}'
-
-  # Utility tasks
-  deps:
-    desc: Check and update dependencies
-    deps: [deps:backend, deps:frontend]
-
-  deps:backend:
-    desc: Update Go dependencies
-    cmds:
-      - go get -u ./...
-      - go mod tidy
-
-  deps:frontend:
-    desc: Update npm dependencies
-    cmds:
-      - npm update
-    dir: '{{.FRONTEND_DIR}}'
-
-  # Verification tasks
   verify:
-    desc: Run all verification checks (format, vet, lint, test)
-    deps: [fmt, vet, lint, test]
+    desc: Run format, lint, and test
+    cmds:
+      - task: be:fmt
+      - task: be:lint
+      - task: fe:lint
+      - task: be:test
 
-  # Quick start for new developers
-  setup:
-    desc: Initial project setup (install dependencies)
-    deps: [install]
+  docker-up:
+    desc: Start services with Docker Compose
+    cmds:
+      - docker compose -f {{.COMPOSE_FILE}} up
+
+  docker-down:
+    desc: Stop Docker Compose services
+    cmds:
+      - docker compose -f {{.COMPOSE_FILE}} down
+
+  docker-build:
+    desc: Build Docker images
+    cmds:
+      - docker compose -f {{.COMPOSE_FILE}} build

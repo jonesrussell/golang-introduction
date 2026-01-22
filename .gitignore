@@ -47,3 +47,4 @@ data/
 *.log
 
 .env
+coverage.html

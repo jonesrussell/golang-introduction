@@ -19,7 +19,8 @@ export default [
       'coverage/**',
       '.vite/**',
       'public/**',
-      '**/*.d.ts', // Type declaration files
+      '**/*.d.ts',
+      '**/*.vue.js',
     ],
   },
 
